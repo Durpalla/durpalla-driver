@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -77,6 +78,10 @@ fun DriverApp(
     calls: com.durpalla.driver.call.CallProvider = ServiceLocator.calls,
 ) {
     val scope = rememberCoroutineScope()
+    LifecycleStartEffect(vm) {
+        vm.setForeground(true)
+        onStopOrDispose { vm.setForeground(false) }
+    }
     val nav = navController
     val callState by calls.state.collectAsStateWithLifecycle()
     val micDeniedMsg = stringResource(R.string.call_mic_denied)
@@ -203,7 +208,7 @@ fun DriverApp(
                 )
             }
             composable(Routes.OTP) {
-                OtpScreen(auth.phone, auth.error, { nav.popBackStack() }) { code ->
+                OtpScreen(auth, { nav.popBackStack() }, { onSent -> vm.sendOtp(onSent) }) { code ->
                     vm.verifyOtp(code) { nav.continueAuth(it) }
                 }
             }
@@ -286,10 +291,14 @@ fun DriverApp(
                     onRequest = { nav.go(Routes.incoming(it.id)) }, onSkip = { vm.skip(it.id) }, onSeeAll = { nav.navigateToTab(Routes.requests(0)) }, connection = connection)
             }
             composable(Routes.REQUESTS, arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) { e ->
-                RequestsScreen(requests, bids, blockedFn, e.arguments?.getInt("tab") ?: 0, { nav.go(Routes.NOTIFS) }, { nav.go(Routes.incoming(it.id)) }, { bidSheet = it }, connection)
+                val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+                RequestsScreen(requests, bids, blockedFn, e.arguments?.getInt("tab") ?: 0, { nav.go(Routes.NOTIFS) }, { nav.go(Routes.incoming(it.id)) }, { bidSheet = it }, connection, refreshing, onRefresh = { vm.refreshAll() })
             }
             composable(Routes.INCOMING) { e ->
-                val r = allRequests.firstOrNull { it.id == e.arguments?.getString("id") } ?: return@composable MissingContent({ nav.popBackStack() }) { nav.navigateToHome() }
+                val id = e.arguments?.getString("id")
+                val r = allRequests.firstOrNull { it.id == id }
+                LaunchedEffect(id) { if (r == null) vm.refreshAll() }
+                if (r == null) return@composable MissingContent({ nav.popBackStack() }) { nav.navigateToHome() }
                 IncomingRequestScreen(r, vm.conflictFor(r), { nav.popBackStack() }, { vm.skip(r.id); nav.popBackStack() },
                     { vm.resetBid(r.displaySuggestedMin); nav.go(Routes.bid(r.id)) }, { nav.go(Routes.conflict(r.id)) }, live[r.id], connection)
             }
@@ -389,8 +398,8 @@ fun DriverApp(
                 AddVehicleScreen(
                     defaultType = driver.vehicles.firstOrNull()?.type ?: VehicleType.BOAT,
                     onBack = { nav.popBackStack() },
-                    onSave = { title, reg, cap, type ->
-                        vm.registerVehicle(title, reg, cap, type) {
+                    onSave = { title, reg, cap, type, onError ->
+                        vm.registerVehicle(title, reg, cap, type, onError) {
                             nav.popBackStack()
                         }
                     },
@@ -410,7 +419,17 @@ fun DriverApp(
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp),
         ) {
             banner?.let { b ->
-                LiveBannerCard(b, onOpen = { vm.dismissBanner(); nav.openDeepLink(b.route) }, onDismiss = vm::dismissBanner)
+                LiveBannerCard(
+                    b,
+                    onOpen = { vm.dismissBanner(); nav.openDeepLink(b.route) },
+                    onDismiss = vm::dismissBanner,
+                    onDecline = if (b.kind == LiveBanner.Kind.REQUEST) {
+                        {
+                            vm.skip(b.route.substringAfter("request/"))
+                            vm.dismissBanner()
+                        }
+                    } else null,
+                )
             }
         }
         // In-app call (WebRTC audio): drawn above everything; system back can't dismiss a live call.

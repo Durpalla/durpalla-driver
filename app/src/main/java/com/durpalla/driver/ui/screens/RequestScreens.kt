@@ -263,16 +263,24 @@ fun PlaceBidScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RequestsScreen(
     requests: List<TripRequest>, bids: List<Bid>, isBlocked: (TripRequest) -> Boolean, initialTab: Int = 0,
     onNotifications: () -> Unit, onRequest: (TripRequest) -> Unit, onBid: (Bid) -> Unit,
     connection: ConnectionState = ConnectionState.LIVE,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(topBar = { DTopBar(stringResource(R.string.requests), actions = { LiveIndicator(connection); IconButton(onClick = onNotifications) { Icon(Icons.Filled.Notifications, null) } }) }) { pad ->
-        ScreenColumn(pad) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.padding(pad).fillMaxSize(),
+        ) {
+          ScreenColumn(PaddingValues()) {
             SegmentedTabs(listOf(str(R.string.tab_new, requests.size), stringResource(R.string.my_bids)), tab, { tab = it })
             if (tab == 0) {
                 if (requests.isEmpty()) EmptyState(stringResource(R.string.no_requests))
@@ -286,6 +294,7 @@ fun RequestsScreen(
                 if (shown.isEmpty()) EmptyState(stringResource(R.string.no_bids))
                 shown.forEach { b -> BidCard(b) { onBid(b) } }
             }
+          }
         }
     }
 }

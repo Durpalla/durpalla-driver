@@ -28,6 +28,8 @@
     <string name="open">Open</string>
     <string name="dismiss">Dismiss</string>
     <string name="skip">Skip</string>
+    <string name="request_accept">Bid now</string>
+    <string name="request_decline">Decline</string>
     <string name="place_bid">Place bid</string>
     <string name="place_bid_amount">Place bid %1$s</string>
     <string name="view_trip">View trip</string>
@@ -141,7 +143,7 @@
     <string name="login_title">Log in to start driving</string>
     <string name="login_sub">Enter your mobile number. First time uses OTP; next time use your password.</string>
     <string name="mobile_number">Mobile number</string>
-    <string name="phone_placeholder">1XXX-XXXXXX</string>
+    <string name="phone_placeholder">01XXXXXXXXX</string>
     <string name="sending_code">Sending code…</string>
     <string name="send_otp">Send OTP</string>
     <string name="password_login_title">Enter password</string>
@@ -183,7 +185,7 @@
     <string name="otp_resend_in">Resend in %1$s</string>
     <string name="otp_resend">Resend code</string>
     <string name="otp_wrong_number">Wrong number? Change</string>
-    <string name="err_phone">Enter an 11-digit mobile number</string>
+    <string name="err_phone">Enter an 11-digit mobile number starting with 01</string>
     <string name="err_otp">That code is not valid. Check the SMS and try again.</string>
     <string name="err_generic">Something went wrong. Please try again.</string>
 
@@ -314,6 +316,7 @@
     <string name="edit_trip">Edit trip</string>
     <string name="save_trip">Save trip</string>
     <string name="from_label">From (ghat / pickup)</string>
+    <string name="retry_trip_stops">Retry loading ghats and stops</string>
     <string name="to_label">To</string>
     <string name="departure_option">When can customers leave?</string>
     <string name="departure_time">Departure time</string>

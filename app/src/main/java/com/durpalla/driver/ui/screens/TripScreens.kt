@@ -24,12 +24,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
+import com.durpalla.driver.data.ServiceLocator
 import com.durpalla.driver.domain.*
 import com.durpalla.driver.ui.components.*
 import com.durpalla.driver.ui.theme.DP
@@ -125,6 +128,15 @@ fun PredefinedFormScreen(initial: PredefinedTrip?, onBack: () -> Unit, onSave: (
     var seats by remember { mutableStateOf(initial?.seats?.toString() ?: "10") }
     var rent by remember { mutableStateOf(initial?.rent?.toString() ?: "") }
     var active by remember { mutableStateOf(initial?.active ?: true) }
+    var stops by remember { mutableStateOf<List<ServiceStoppage>>(emptyList()) }
+    var stopsFailed by remember { mutableStateOf(false) }
+    var lookupAttempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(lookupAttempt) {
+        stopsFailed = false
+        ServiceLocator.profile.loadServiceStoppages()
+            .onSuccess { stops = it }
+            .onFailure { stopsFailed = true }
+    }
     val timeOk = openAnyTime || time.trim().isNotBlank()
     val valid = from.isNotBlank() && to.isNotBlank() && DigitFormatter.parseInt(rent) != null && days.isNotEmpty() && timeOk
     Scaffold(topBar = { DTopBar(stringResource(if (initial == null) R.string.create_trip else R.string.edit_trip), onBack) }, bottomBar = {
@@ -156,8 +168,11 @@ fun PredefinedFormScreen(initial: PredefinedTrip?, onBack: () -> Unit, onSave: (
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 VehicleType.entries.forEach { FilterChip(it == type, { type = it }, { Text("${it.emoji} ${it.title()}") }, colors = brandChipColors()) }
             }
-            OutlinedTextField(from, { from = it }, label = { Text(stringResource(R.string.from_label)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(to, { to = it }, label = { Text(stringResource(R.string.to_label)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            TripStopField(from, { from = it }, stringResource(R.string.from_label), stops)
+            TripStopField(to, { to = it }, stringResource(R.string.to_label), stops)
+            if (stopsFailed) {
+                TextButton(onClick = { lookupAttempt++ }) { Text(stringResource(R.string.retry_trip_stops)) }
+            }
             Text(stringResource(R.string.departure_option), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!openAnyTime, { openAnyTime = false }, { Text(stringResource(R.string.departure_time)) }, colors = brandChipColors())
@@ -183,6 +198,36 @@ fun PredefinedFormScreen(initial: PredefinedTrip?, onBack: () -> Unit, onSave: (
             }
             DigitFormatter.parseInt(rent)?.let { Text(str(R.string.earn_after_commission, taka(Commission.netOf(it)), Commission.RATE_PERCENT), color = DP.Success, fontSize = 13.sp) }
             Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.visible_customers), Modifier.weight(1f)); Switch(active, { active = it }, colors = brandSwitchColors()) }
+        }
+    }
+}
+
+@Composable
+private fun TripStopField(value: String, onChange: (String) -> Unit, label: String, stops: List<ServiceStoppage>) {
+    var expanded by remember { mutableStateOf(false) }
+    val query = value.trim()
+    val suggestions = stops.filter { it.name.contains(query, ignoreCase = true) || it.cityName.contains(query, ignoreCase = true) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value,
+            onValueChange = { onChange(it); expanded = true },
+            label = { Text(label) },
+            modifier = Modifier.fillMaxWidth().onFocusChanged { expanded = it.isFocused },
+            singleLine = true,
+        )
+        DropdownMenu(
+            expanded = expanded && suggestions.isNotEmpty(),
+            onDismissRequest = { expanded = false },
+            properties = PopupProperties(focusable = false),
+        ) {
+            suggestions.forEach { stop ->
+                DropdownMenuItem(
+                    text = {
+                        Text(listOf(stop.name, stop.cityName).filter(String::isNotBlank).joinToString(" · "))
+                    },
+                    onClick = { onChange(stop.name); expanded = false },
+                )
+            }
         }
     }
 }

@@ -43,7 +43,7 @@ class BanglaScreenshotTest {
     @Test fun languagePrompt() = shot("language_prompt") { LanguagePromptScreen(AppLanguage.BANGLA) {} }
     @Test fun languagePromptUnselected() = shot("language_prompt_unselected") { LanguagePromptScreen(null) {} }
     @Test fun login() = shot("login") { PhoneLoginScreen(AuthState(phone = "01711234567"), {}, {}) }
-    @Test fun otp() = shot("otp") { OtpScreen("01711234567", null, {}, {}) }
+    @Test fun otp() = shot("otp") { OtpScreen(AuthState(phone = "01711234567"), {}, {}, {}) }
     @Test fun home() = shot("home") {
         HomeScreen(SampleData.driver, true, {}, SampleData.summary, 2, SampleData.trips[0], SampleData.requests, { it.id == "r3" }, {}, {}, {}, {}, {}, ConnectionState.LIVE)
     }

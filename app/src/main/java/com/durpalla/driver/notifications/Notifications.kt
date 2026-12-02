@@ -19,6 +19,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.durpalla.driver.MainActivity
 import com.durpalla.driver.R
+import com.durpalla.driver.data.ServiceLocator
 import com.durpalla.driver.domain.taka
 import com.durpalla.driver.realtime.RealtimeEvent
 
@@ -60,14 +61,22 @@ object Channels {
     }
 }
 
-data class NotificationSpec(val channel: String, val title: UiText, val body: UiText, val route: String, val urgent: Boolean = false)
+data class NotificationSpec(
+    val channel: String,
+    val title: UiText,
+    val body: UiText,
+    val route: String,
+    val urgent: Boolean = false,
+    val requestId: String? = null,
+    val driverId: String? = null,
+)
 
 object NotificationFactory {
     /** Maps an event to what (if anything) should be shown. Pure; unit-testable. */
     fun spec(e: RealtimeEvent): NotificationSpec? = when (e) {
         is RealtimeEvent.TripRequested -> NotificationSpec(Channels.TRIP_REQUESTS, UiText.res(R.string.banner_new_request, UiText.res(e.request.vehicleType.res)),
             UiText.res(R.string.n_request_body, e.request.from, e.request.to, UiText.plural(R.plurals.pax, e.request.passengers, e.request.passengers),
-                UiText.Taka(e.request.suggestedMin), UiText.Taka(e.request.suggestedMax)), DeepLink.request(e.request.id), urgent = true)
+                UiText.Taka(e.request.suggestedMin), UiText.Taka(e.request.suggestedMax)), DeepLink.request(e.request.id), urgent = true, requestId = e.request.id)
         is RealtimeEvent.BidAccepted -> NotificationSpec(Channels.BIDS, UiText.res(R.string.n_accepted_title), UiText.res(R.string.n_accepted_body, e.tripCode), DeepLink.won(e.tripId), urgent = true)
         is RealtimeEvent.BidRejected -> NotificationSpec(Channels.BIDS, UiText.res(R.string.banner_not_selected), reasonText(e.reason, R.string.reason_other_driver), DeepLink.BIDS)
         is RealtimeEvent.TripCancelled -> NotificationSpec(Channels.GENERAL, UiText.res(R.string.banner_cancelled), reasonText(e.reason, R.string.reason_cancelled_customer), DeepLink.trip(e.tripId))
@@ -88,13 +97,23 @@ object Notifier {
         }
         val pi = PendingIntent.getActivity(ctx, spec.route.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val channel = if (spec.channel == "trip_requests") Channels.TRIP_REQUESTS else spec.channel
+        val currentDriverId = ServiceLocator.session.session.value?.driverId
+        if (spec.driverId != null && currentDriverId != null && spec.driverId != currentDriverId) return
+        val driverId = spec.driverId ?: currentDriverId
         val n = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_stat_durpalla).setColor(0xFF0E5F7E.toInt())
             .setContentTitle(spec.title.resolve(ctx)).setContentText(spec.body.resolve(ctx)).setStyle(NotificationCompat.BigTextStyle().bigText(spec.body.resolve(ctx)))
-            .setAutoCancel(true).setContentIntent(pi)
+            .setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(pi)
             .setPriority(if (spec.urgent) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
-            .setCategory(if (spec.urgent) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_MESSAGE)
-            .apply { if (spec.urgent) setFullScreenIntent(pi, true) }
+            .setCategory(if (spec.urgent && spec.requestId == null) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_MESSAGE)
+            .apply {
+                if (spec.requestId != null && driverId != null) {
+                    addAction(0, ctx.getString(R.string.request_accept), pi)
+                    addAction(0, ctx.getString(R.string.request_decline), TripRequestDeclineReceiver.pendingIntent(ctx, spec.requestId, driverId))
+                } else if (spec.urgent && spec.requestId == null) {
+                    setFullScreenIntent(pi, true)
+                }
+            }
             .build()
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(ctx).notify(spec.route.hashCode(), n)

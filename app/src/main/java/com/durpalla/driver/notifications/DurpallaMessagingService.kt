@@ -41,6 +41,6 @@ class DurpallaMessagingService : FirebaseMessagingService() {
         val spec = event?.let(NotificationFactory::spec)
             ?: message.notification?.let { NotificationSpec(data["channel"] ?: Channels.GENERAL, UiText.Raw(it.title.orEmpty()), UiText.Raw(it.body.orEmpty()), data["route"] ?: "home") }
             ?: data["title"]?.let { NotificationSpec(data["channel"] ?: Channels.GENERAL, UiText.Raw(it), UiText.Raw(data["body"].orEmpty()), data["route"] ?: "home") }
-        spec?.let { Notifier.show(this, it.copy(route = data["route"] ?: it.route)) }
+        spec?.let { Notifier.show(this, it.copy(route = data["route"] ?: it.route, driverId = data["driver_id"])) }
     }
 }

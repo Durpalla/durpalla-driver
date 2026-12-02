@@ -85,7 +85,7 @@ fun LiveBidPanel(request: TripRequest, live: LiveBid?, connection: ConnectionSta
 
 /** High-priority in-app banner (bid accepted, new request, cancellations). */
 @Composable
-fun LiveBannerCard(b: LiveBanner, onOpen: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun LiveBannerCard(b: LiveBanner, onOpen: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, onDecline: (() -> Unit)? = null) {
     val (bg, icon) = when (b.kind) {
         LiveBanner.Kind.ACCEPTED -> DP.Success to Icons.Filled.CheckCircle
         LiveBanner.Kind.REQUEST -> DP.Primary500 to Icons.Filled.NotificationsActive
@@ -102,7 +102,12 @@ fun LiveBannerCard(b: LiveBanner, onOpen: () -> Unit, onDismiss: () -> Unit, mod
             IconButton(onDismiss, Modifier.size(28.dp), colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White)) { Icon(Icons.Filled.Close, stringResource(R.string.dismiss)) }
         }
         Spacer(Modifier.height(12.dp))
-        DurpallaButton(stringResource(if (b.kind == LiveBanner.Kind.ACCEPTED) R.string.view_trip else if (b.kind == LiveBanner.Kind.REQUEST) R.string.view_and_bid else R.string.open), onOpen,
-            variant = if (b.kind == LiveBanner.Kind.ACCEPTED || b.kind == LiveBanner.Kind.REQUEST) ButtonVariant.Accent else ButtonVariant.OnDark, size = ButtonSize.Medium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DurpallaButton(stringResource(if (b.kind == LiveBanner.Kind.ACCEPTED) R.string.view_trip else if (b.kind == LiveBanner.Kind.REQUEST) R.string.request_accept else R.string.open), onOpen,
+                modifier = Modifier.weight(1f), variant = if (b.kind == LiveBanner.Kind.ACCEPTED || b.kind == LiveBanner.Kind.REQUEST) ButtonVariant.Accent else ButtonVariant.OnDark, size = ButtonSize.Medium)
+            if (onDecline != null) {
+                DurpallaButton(stringResource(R.string.request_decline), onDecline, modifier = Modifier.weight(1f), variant = ButtonVariant.OnDark, size = ButtonSize.Medium)
+            }
+        }
     }
 }

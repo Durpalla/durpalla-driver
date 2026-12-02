@@ -15,6 +15,9 @@ class EventParserTest {
         assertEquals("r9", e.request.id); assertEquals(VehicleType.SPEEDBOAT, e.request.vehicleType); assertEquals(8, e.request.passengers)
         assertEquals(90, e.request.expiresInSec); assertEquals(4.7, e.request.customer.rating, 0.0); assertEquals(0, e.request.bidsCount)
         assertEquals(30, java.time.Duration.between(e.request.slot.start, e.request.slot.end).toMinutes() - 60)
+        val notification = checkNotNull(NotificationFactory.spec(e))
+        assertEquals("r9", notification.requestId)
+        assertEquals("request/r9", notification.route)
     }
     @Test fun bidEvents() {
         assertEquals(RealtimeEvent.BidPlaced("r1", 4, 2900), EventParser.parse("bid.placed", """{"requestId":"r1","bidCount":4,"lowestBid":2900}"""))

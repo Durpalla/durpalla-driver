@@ -187,8 +187,8 @@ class ApiRequestRepository(private val api: ApiClient, private val trips: TripRe
     }
 
     override suspend fun skip(requestId: String) {
+        api.post("requests/$requestId/skip").getOrThrow()
         skipped += requestId; _requests.update { l -> l.filterNot { it.id == requestId } }
-        api.post("requests/$requestId/skip")
     }
 
     override suspend fun withdrawBid(bidId: String) = api.delete("bids/$bidId").map {
@@ -311,9 +311,12 @@ class ApiProfileRepository(private val api: ApiClient, private val trips: TripRe
                 "capacity" to capacity,
                 "vehicleType" to vehicleType.name,
             ),
-        ).mapCatching {
-            refresh().getOrThrow()
-            _driver.value
+        ).mapCatching { data ->
+            val driver = _driver.value
+            val savedVehicle = ApiMappers.vehicle(data.asJsonObject, vehicleType, driver.kycComplete)
+            val vehicles = driver.vehicles.filterNot { it.id == savedVehicle.id }
+                .map { if (savedVehicle.isPrimary) it.copy(isPrimary = false) else it }
+            driver.copy(vehicles = vehicles + savedVehicle).also { _driver.value = it }
         }
 
     override suspend fun uploadAvatarJpeg(bytes: ByteArray): Result<Driver> = runCatching {
