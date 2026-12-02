@@ -1,5 +1,13 @@
 # Active context
 
+## 2026-12-03 — Agora echo investigation
+
+- Reapply the earpiece route after joining when speaker is off and log route and echo-cancellation delay diagnostics without recording audio.
+
+## 2026-12-03 — Agora answer delay
+
+- Prepare the Agora engine on ring when the public App ID is available. Join and publish audio after answer. Log accept request and SDK join timing.
+
 ## 2026-12-02 — Driver bidding controls
 
 - Pull to refresh on Requests and My bids. New request alerts use Bid now to open the request for bidding.
