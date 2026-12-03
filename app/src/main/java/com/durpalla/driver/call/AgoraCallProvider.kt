@@ -1,6 +1,7 @@
 package com.durpalla.driver.call
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.google.firebase.firestore.ListenerRegistration
 import io.agora.rtc2.ChannelMediaOptions
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Agora voice (audio only, COMMUNICATION profile, SPEECH_STANDARD + CHATROOM). Ringing/status/missed/callLog are the
+ * Agora voice (audio only, communication profile). Ringing/status/missed/callLog are the
  * shared REST + Firestore calls/{callId} flow; there is no SDP/ICE. Token, App ID, channel (call_{callId}) and uid
  * come in `agora` of the POST /calls (caller) / accept (callee) response; renewed via POST /calls/{callId}/token on onTokenPrivilegeWillExpire.
  */
@@ -37,6 +38,8 @@ class AgoraCallProvider(
     private var callId: String? = null
     private var asCaller = false
     private var joined = false
+    private var acceptedAtElapsed: Long? = null
+    private var audioStatsLogged = false
     private val quality = AgoraQuality()
 
     private fun set(s: CallState) { _state.value = s }
@@ -73,6 +76,11 @@ class AgoraCallProvider(
         if (busy) { scope.launch { api.decline(call.callId) }; return }
         asCaller = false; callId = call.callId
         set(CallState.Incoming(call, System.currentTimeMillis()))
+        scope.launch {
+            val appId = call.agoraAppId ?: return@launch
+            if (callId == call.callId) runCatching { engine(appId) }
+                .onFailure { Log.w(TAG, "Agora engine warmup failed: ${it.javaClass.simpleName}") }
+        }
         scope.launch { runCatching { signaling.ensureSignedIn(); listener = signaling.listen(call.callId) { d -> onDoc(d) } } }
         armTimeout()
     }
@@ -80,9 +88,18 @@ class AgoraCallProvider(
     override fun accept() {
         val s = _state.value as? CallState.Incoming ?: return
         timeout?.cancel()
+        val acceptedAt = SystemClock.elapsedRealtime()
+        acceptedAtElapsed = acceptedAt
         set(CallState.Connecting(s.call.callId, s.call.tripId, s.call.callerName))
-        scope.launch { runCatching { val a = api.accept(s.call.callId).getOrThrow()
-            join(a.agora ?: throw CallException(CallError.PROVIDER_UNAVAILABLE, "no agora in accept response")) }.onFailure { fail(it) } }
+        scope.launch {
+            val result = api.accept(s.call.callId)
+            if (callId != s.call.callId || _state.value !is CallState.Connecting) return@launch
+            Log.d(TAG, "Agora accept API elapsedMs=${SystemClock.elapsedRealtime() - acceptedAt}")
+            runCatching {
+                val accepted = result.getOrThrow()
+                join(accepted.agora ?: throw CallException(CallError.PROVIDER_UNAVAILABLE, "no agora in accept response"))
+            }.onFailure { fail(it) }
+        }
     }
 
     override fun decline() { val id = callId ?: return; scope.launch { api.decline(id) }; finish(EndReason.DECLINED) }
@@ -125,6 +142,7 @@ class AgoraCallProvider(
 
     private fun join(t: AgoraToken) {
         val e = engine(t.appId)
+        e.enableAudio()
         val opts = ChannelMediaOptions().apply {
             channelProfile = Constants.CHANNEL_PROFILE_COMMUNICATION
             clientRoleType = Constants.CLIENT_ROLE_BROADCASTER
@@ -142,10 +160,10 @@ class AgoraCallProvider(
         val cfg = RtcEngineConfig().apply {
             mContext = ctx.applicationContext; mAppId = appId; mEventHandler = handler
             mChannelProfile = Constants.CHANNEL_PROFILE_COMMUNICATION
-            mAudioScenario = Constants.AUDIO_SCENARIO_CHATROOM
+            mAudioScenario = Constants.AUDIO_SCENARIO_DEFAULT
         }
         return RtcEngine.create(cfg).also {
-            it.disableVideo(); it.enableAudio()
+            it.disableVideo()
             it.setAudioProfile(Constants.AUDIO_PROFILE_SPEECH_STANDARD)
             it.setDefaultAudioRoutetoSpeakerphone(false)
             engine = it; engineAppId = appId
@@ -153,10 +171,28 @@ class AgoraCallProvider(
     }
 
     private val handler = object : IRtcEngineEventHandler() {
-        override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) { joined = true }
+        override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) {
+            joined = true
+            scope.launch {
+                if (callId != null && (_state.value as? CallState.Active)?.speaker != true) {
+                    engine?.setEnableSpeakerphone(false)
+                }
+            }
+            Log.d(TAG, "Agora channel joined elapsedMs=$elapsed")
+        }
+        override fun onAudioRouteChanged(routing: Int) {
+            if (callId != null) Log.d(TAG, "Agora audio route=$routing")
+        }
+
+        override fun onLocalAudioStats(stats: LocalAudioStats?) {
+            if (stats == null || audioStatsLogged || _state.value !is CallState.Active) return
+            audioStatsLogged = true
+            Log.d(TAG, "Agora audioDeviceDelayMs=${stats.audioDeviceDelay} aecDelayMs=${stats.aecEstimatedDelay}")
+        }
         override fun onUserJoined(uid: Int, elapsed: Int) {
             val id = callId ?: return
             val (trip, name) = when (val cur = _state.value) { is CallState.Connecting -> cur.tripId to cur.peerName; is CallState.Outgoing -> cur.tripId to cur.peerName; else -> return }
+            acceptedAtElapsed?.let { Log.d(TAG, "Agora accept to remote audio elapsedMs=${SystemClock.elapsedRealtime() - it}") }
             timeout?.cancel(); set(CallState.Active(id, trip, name, System.currentTimeMillis()))
         }
         override fun onUserOffline(uid: Int, reason: Int) {
@@ -188,6 +224,8 @@ class AgoraCallProvider(
         runCatching { engine?.setEnableSpeakerphone(false) }
         set(CallMachine.ended(_state.value, reason, System.currentTimeMillis(), error))
         callId = null
+        acceptedAtElapsed = null
+        audioStatsLogged = false
     }
 
     private companion object { const val TAG = "DurpallaCall" }

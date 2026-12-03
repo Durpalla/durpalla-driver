@@ -49,6 +49,7 @@
         </service>
         <service android:name=".call.CallService" android:exported="false" android:foregroundServiceType="microphone" />
         <receiver android:name=".call.CallActionReceiver" android:exported="false" />
+        <receiver android:name=".notifications.TripRequestDeclineReceiver" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

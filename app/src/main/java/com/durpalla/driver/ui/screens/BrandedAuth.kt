@@ -144,16 +144,15 @@ private fun AccentCta(text: String, enabled: Boolean, loading: Boolean = false, 
 /** Phone entry. Continue → auth/check (OTP for first time, password for returning). */
 @Composable
 fun PhoneLoginScreen(state: AuthState, onPhone: (String) -> Unit, onContinue: () -> Unit) {
-    val local = state.phone.removePrefix("0")
     BrandedAuthLayout {
         Text(stringResource(R.string.login_title), style = MaterialTheme.typography.titleLarge, color = DP.Ink)
         Text(stringResource(R.string.login_sub), color = DP.Muted, fontSize = 13.sp)
         OutlinedTextField(
-            value = local.toLocalDigits(), onValueChange = { v -> val d = DigitFormatter.digitsOnly(v).removePrefix("0").take(10); onPhone(if (d.isEmpty()) "" else "0$d") },
+            value = state.phone.toLocalDigits(), onValueChange = onPhone,
             modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
             leadingIcon = {
                 Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("🇧🇩", fontSize = 18.sp); Text(" +880".toLocalDigits(), fontWeight = FontWeight.SemiBold, color = DP.Ink)
+                    Text("🇧🇩", fontSize = 18.sp)
                     Box(Modifier.padding(start = 10.dp).width(1.dp).height(24.dp).background(DP.Line))
                 }
             },
@@ -164,7 +163,7 @@ fun PhoneLoginScreen(state: AuthState, onPhone: (String) -> Unit, onContinue: ()
         )
         AccentCta(
             stringResource(if (state.loading) R.string.sending_code else R.string.continue_label),
-            local.length == 10,
+            state.hasValidPhone,
             state.loading,
             onContinue,
         )
@@ -269,7 +268,12 @@ fun OtpBoxes(code: String, onChange: (String) -> Unit, isError: Boolean) {
 }
 
 @Composable
-fun OtpScreen(phone: String, error: com.durpalla.driver.i18n.UiText?, onBack: () -> Unit, onVerify: (String) -> Unit) {
+fun OtpScreen(
+    state: AuthState,
+    onBack: () -> Unit,
+    onResend: (() -> Unit) -> Unit,
+    onVerify: (String) -> Unit,
+) {
     var code by remember { mutableStateOf("") }
     var seconds by remember { mutableIntStateOf(30) }
     var smsListenKey by remember { mutableIntStateOf(0) }
@@ -277,29 +281,29 @@ fun OtpScreen(phone: String, error: com.durpalla.driver.i18n.UiText?, onBack: ()
     LaunchedEffect(seconds) { if (seconds > 0) { delay(1000); seconds-- } }
     SmsOtpUserConsent(restartKey = smsListenKey) { captured ->
         code = captured
-        if (!smsSubmitted && captured.length == 6) {
+        if (!state.loading && !smsSubmitted && captured.length == 6) {
             smsSubmitted = true
             onVerify(captured)
         }
     }
-    val shown = phone.removePrefix("0").let { if (it.length == 10) "+880 ${it.take(4)}-${it.drop(4)}" else "+880 $it" }
     BrandedAuthLayout(onBack = onBack) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(DP.Primary100), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Lock, null, tint = DP.Primary500, modifier = Modifier.size(18.dp)) }
             Text("  " + stringResource(R.string.otp_title), style = MaterialTheme.typography.titleLarge, color = DP.Ink)
         }
         val sentTo = stringResource(R.string.otp_sent_to)
-        Text(buildAnnotatedString { append(sentTo); withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = DP.Ink)) { append(shown.toLocalDigits()) } }, color = DP.Muted, fontSize = 13.sp)
-        OtpBoxes(code, { code = it }, error != null)
-        if (error != null) Text(error.asString(), color = DP.Danger, fontSize = 12.sp)
-        AccentCta(stringResource(R.string.otp_verify), code.length == 6) { onVerify(code) }
+        Text(buildAnnotatedString { append(sentTo); withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = DP.Ink)) { append(state.phone.toLocalDigits()) } }, color = DP.Muted, fontSize = 13.sp)
+        OtpBoxes(code, { code = it }, state.error != null)
+        if (state.error != null) Text(state.error.asString(), color = DP.Danger, fontSize = 12.sp)
+        AccentCta(stringResource(R.string.otp_verify), code.length == 6, state.loading) { onVerify(code) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Text(stringResource(R.string.otp_didnt_get), color = DP.Muted, fontSize = 13.sp)
             Text(if (seconds > 0) str(R.string.otp_resend_in, "0:${seconds.toString().padStart(2, '0')}") else stringResource(R.string.otp_resend), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                color = if (seconds > 0) DP.Muted else DP.Primary500, modifier = Modifier.clickable(enabled = seconds == 0) {
-                    seconds = 30
+                color = if (seconds > 0 || state.loading) DP.Muted else DP.Primary500, modifier = Modifier.clickable(enabled = seconds == 0 && !state.loading) {
+                    code = ""
                     smsListenKey++
                     smsSubmitted = false
+                    onResend { seconds = 30 }
                 })
         }
         Text(stringResource(R.string.otp_wrong_number), color = DP.Primary500, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,

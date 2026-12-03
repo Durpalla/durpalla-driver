@@ -99,14 +99,26 @@ data class IceConfig(val servers: List<IceServerDto>, val ttlSeconds: Long) {
 }
 
 /** FCM data message `call.incoming`. */
-data class IncomingCall(val callId: String, val tripId: String, val callerName: String, val provider: CallProviderKind = CallProviderKind.WEBRTC) {
+data class IncomingCall(
+    val callId: String,
+    val tripId: String,
+    val callerName: String,
+    val provider: CallProviderKind = CallProviderKind.WEBRTC,
+    val agoraAppId: String? = null,
+) {
     companion object {
         const val EVENT = "call.incoming"
         fun fromFcm(data: Map<String, String>): IncomingCall? {
             if (data["event"] != EVENT && data["type"] != EVENT) return null
             val payload = data["payload"]?.let { runCatching { com.google.gson.JsonParser.parseString(it).asJsonObject }.getOrNull() }
             fun f(k: String) = data[k] ?: payload?.get(k)?.takeIf { !it.isJsonNull }?.asString
-            return IncomingCall(f("callId") ?: return null, f("tripId") ?: return null, f("callerName").orEmpty(), CallProviderKind.of(f("provider")))
+            return IncomingCall(
+                f("callId") ?: return null,
+                f("tripId") ?: return null,
+                f("callerName").orEmpty(),
+                CallProviderKind.of(f("provider")),
+                f("agoraAppId")?.takeIf { it.isNotBlank() },
+            )
         }
     }
 }

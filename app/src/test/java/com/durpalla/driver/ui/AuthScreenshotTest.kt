@@ -16,7 +16,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xxhdpi")
 class AuthScreenshotTest {
     @Test fun login() = captureRoboImage("build/shots/driver_login.png") { DurpallaTheme { PhoneLoginScreen(AuthState(phone = "01711234567"), {}, {}) } }
-    @Test fun otp() = captureRoboImage("build/shots/driver_otp.png") { DurpallaTheme { OtpScreen("01711234567", null, {}, {}) } }
+    @Test fun otp() = captureRoboImage("build/shots/driver_otp.png") { DurpallaTheme { OtpScreen(AuthState(phone = "01711234567"), {}, {}, {}) } }
     @Config(qualifiers = "w320dp-h568dp-xhdpi")
     @Test fun loginSmall() = captureRoboImage("build/shots/driver_login_small.png") { DurpallaTheme { PhoneLoginScreen(AuthState(phone = "017"), {}, {}) } }
 }

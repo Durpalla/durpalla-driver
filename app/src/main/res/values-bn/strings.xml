@@ -9,6 +9,8 @@
     <string name="open">খুলুন</string>
     <string name="dismiss">বন্ধ করুন</string>
     <string name="skip">বাদ দিন</string>
+    <string name="request_accept">এখনই বিড করুন</string>
+    <string name="request_decline">প্রত্যাখ্যান করুন</string>
     <string name="place_bid">বিড করুন</string>
     <string name="place_bid_amount">%1$s বিড করুন</string>
     <string name="view_trip">ট্রিপ দেখুন</string>
@@ -120,7 +122,7 @@
     <string name="login_title">গাড়ি চালানো শুরু করতে লগ ইন করুন</string>
     <string name="login_sub">মোবাইল নম্বর দিন। প্রথমবার ওটিপি, এরপর পাসওয়ার্ড দিয়ে লগ ইন করুন।</string>
     <string name="mobile_number">মোবাইল নম্বর</string>
-    <string name="phone_placeholder">১XXX-XXXXXX</string>
+    <string name="phone_placeholder">০১XXXXXXXXX</string>
     <string name="sending_code">কোড পাঠানো হচ্ছে…</string>
     <string name="send_otp">ওটিপি পাঠান</string>
     <string name="password_login_title">পাসওয়ার্ড দিন</string>
@@ -162,7 +164,7 @@
     <string name="otp_resend_in">%1$s পর আবার পাঠান</string>
     <string name="otp_resend">আবার কোড পাঠান</string>
     <string name="otp_wrong_number">ভুল নম্বর? বদলান</string>
-    <string name="err_phone">১১ সংখ্যার মোবাইল নম্বর দিন</string>
+    <string name="err_phone">০১ দিয়ে শুরু ১১ সংখ্যার মোবাইল নম্বর দিন</string>
     <string name="err_otp">কোডটি সঠিক নয়। এসএমএস দেখে আবার চেষ্টা করুন।</string>
     <string name="err_generic">কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।</string>
 
@@ -528,4 +530,8 @@
     <string name="avatar_face_closer">কাছাকাছি আসুন যাতে মুখ গোল ফ্রেম ভরে</string>
     <string name="avatar_eyes_open">চোখ খোলা রাখুন</string>
     <string name="avatar_failed">ছবি আপডেট হয়নি। আবার চেষ্টা করুন।</string>
+    <string name="retry_trip_stops">ঘাট ও স্টপেজ আবার লোড করুন</string>
+    <string name="notif_kyc_channel">ড্রাইভার যাচাইকরণ</string>
+    <string name="notif_kyc_title">ড্রাইভার যাচাইকরণ অনুমোদিত</string>
+    <string name="notif_kyc_body">আপনার কেওয়াইসি অনুমোদিত হয়েছে। অ্যাকাউন্ট দেখতে ডুরপাল্লা ড্রাইভার খুলুন।</string>
 </resources>

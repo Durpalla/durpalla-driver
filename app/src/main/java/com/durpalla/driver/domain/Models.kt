@@ -60,7 +60,15 @@ data class Bid(
     val status: BidStatus,
 )
 
-enum class TripStatus { UPCOMING, ON_THE_WAY, ARRIVED, IN_PROGRESS, COMPLETED, CANCELLED }
+enum class TripStatus {
+    UPCOMING, ON_THE_WAY, ARRIVED, IN_PROGRESS, COMPLETED, CANCELLED;
+
+    val canCall: Boolean
+        get() = when (this) {
+            UPCOMING, ON_THE_WAY, ARRIVED, IN_PROGRESS -> true
+            COMPLETED, CANCELLED -> false
+        }
+}
 
 enum class PaymentMethod(val label: String) { CASH("Cash"), BKASH("bKash"), NAGAD("Nagad"), BANK("Bank") }
 

@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.sp
 import com.durpalla.driver.R
 import com.durpalla.driver.domain.VehicleType
 import com.durpalla.driver.i18n.DigitFormatter
+import com.durpalla.driver.i18n.UiText
+import com.durpalla.driver.i18n.asString
 import com.durpalla.driver.i18n.toLocalDigits
 import com.durpalla.driver.ui.components.*
 import com.durpalla.driver.ui.theme.DP
@@ -26,15 +28,16 @@ import com.durpalla.driver.ui.title
 fun AddVehicleScreen(
     defaultType: VehicleType = VehicleType.BOAT,
     onBack: () -> Unit,
-    onSave: (title: String, reg: String, capacity: Int, type: VehicleType) -> Unit,
+    onSave: (title: String, reg: String, capacity: Int, type: VehicleType, onError: (UiText) -> Unit) -> Unit,
 ) {
     var title by remember { mutableStateOf("") }
     var reg by remember { mutableStateOf("") }
     var capacity by remember { mutableStateOf("10") }
     var type by remember { mutableStateOf(defaultType) }
     var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<UiText?>(null) }
     val cap = DigitFormatter.parseInt(capacity) ?: 0
-    val canSave = title.trim().length >= 2 && cap > 0 && !saving
+    val canSave = title.trim().length >= 2 && cap in 1..500 && !saving
 
     Scaffold(
         topBar = { DTopBar(stringResource(R.string.add_vehicle), onBack) },
@@ -44,7 +47,11 @@ fun AddVehicleScreen(
                     if (saving) stringResource(R.string.saving) else stringResource(R.string.save_vehicle),
                     {
                         saving = true
-                        onSave(title.trim(), reg.trim(), cap, type)
+                        error = null
+                        onSave(title.trim(), reg.trim(), cap, type) {
+                            error = it
+                            saving = false
+                        }
                     },
                     enabled = canSave,
                     accent = true,
@@ -55,6 +62,7 @@ fun AddVehicleScreen(
     ) { pad ->
         ScreenColumn(pad) {
             Text(stringResource(R.string.add_vehicle_hint), color = DP.Muted, fontSize = 13.sp)
+            error?.let { Text(it.asString(), color = DP.Danger, fontSize = 13.sp) }
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it.take(80) },

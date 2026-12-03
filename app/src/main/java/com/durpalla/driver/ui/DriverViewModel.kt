@@ -1,11 +1,13 @@
 package com.durpalla.driver.ui
 
 import com.durpalla.driver.R
+import com.durpalla.driver.notifications.NotificationFactory
 import com.durpalla.driver.i18n.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.durpalla.driver.data.*
 import com.durpalla.driver.domain.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import com.durpalla.driver.realtime.*
@@ -25,7 +27,9 @@ data class AuthState(
     /** Doc types currently uploading. */
     val uploading: Set<String> = emptySet(),
     val files: Map<String, String> = emptyMap(),
-)
+) {
+    val hasValidPhone: Boolean get() = phone.length == 11 && phone.startsWith("01")
+}
 
 /** [amount] is always ASCII digits (normalised on input), so parsing never depends on locale. */
 data class BidFormState(
@@ -73,6 +77,7 @@ class DriverViewModel(
     val sessionExpired: SharedFlow<Unit> = session.expired
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing
+    private val foreground = MutableStateFlow(false)
 
     init {
         viewModelScope.launch { realtime.events.collect { onEvent(it) } }
@@ -82,11 +87,32 @@ class DriverViewModel(
                 else { realtime.disconnect(); requestRepo.clear(); tripRepo.clear(); earningsRepo.clear(); profileRepo.clear() }
             }
         }
+        viewModelScope.launch {
+            combine(loggedIn, foreground, connection, ::Triple).collectLatest { (signedIn, active, state) ->
+                if (!signedIn || !active) return@collectLatest
+                if (state == ConnectionState.LIVE) {
+                    requestRepo.refresh()
+                } else {
+                    while (true) {
+                        delay(15_000)
+                        realtime.resume()
+                    }
+                }
+            }
+        }
+    }
+
+    fun setForeground(active: Boolean) {
+        foreground.value = active
+        if (active && session.session.value != null) {
+            if (connection.value != ConnectionState.CONNECTING) realtime.resume()
+            refreshAll()
+        }
     }
 
     /** Loads everything from the API. Trips first: earnings and ratings are derived from them. */
     fun refreshAll() = viewModelScope.launch {
-        if (session.session.value == null) return@launch
+        if (session.session.value == null || _refreshing.value) return@launch
         _refreshing.value = true
         val results = listOf(tripRepo.refresh(), requestRepo.refresh(), profileRepo.refresh(), earningsRepo.refresh())
         _refreshing.value = false
@@ -104,15 +130,17 @@ class DriverViewModel(
             is RealtimeEvent.TripRequested -> { requestRepo.upsertRequest(e.request); _banner.value = LiveBanner(LiveBanner.Kind.REQUEST, UiText.res(R.string.banner_new_request, UiText.res(e.request.vehicleType.res)), UiText.res(R.string.dot_join, UiText.res(R.string.route_from_to, e.request.from, e.request.to), UiText.plural(R.plurals.pax, e.request.passengers, e.request.passengers)), "request/${e.request.id}") }
             is RealtimeEvent.BidPlaced -> requestRepo.updateCompetition(e.requestId, e.bidCount)
             is RealtimeEvent.BidUpdated -> requestRepo.updateCompetition(e.requestId, e.bidCount)
-            is RealtimeEvent.BidAccepted -> requestRepo.accepted(e.bidId, e.tripId, e.tripCode, e.advancePaid).onSuccess { t ->
-                realtime.watchTrip(t.id)
-                _banner.value = LiveBanner(LiveBanner.Kind.ACCEPTED, UiText.res(R.string.banner_accepted), UiText.res(R.string.banner_accepted_body, t.from, t.to, UiText.Taka(t.fare)), "won/${t.id}")
+            is RealtimeEvent.BidAccepted -> {
+                _banner.value = LiveBanner(LiveBanner.Kind.ACCEPTED, UiText.res(R.string.banner_accepted), UiText.res(R.string.n_accepted_body, e.tripCode), "won/${e.tripId}")
+                requestRepo.accepted(e.bidId, e.tripId, e.tripCode, e.advancePaid).onSuccess { realtime.watchTrip(it.id) }
             }
+            RealtimeEvent.KycApproved -> profileRepo.refresh()
             is RealtimeEvent.BidRejected -> { requestRepo.rejected(e.bidId); _banner.value = LiveBanner(LiveBanner.Kind.INFO, UiText.res(R.string.banner_not_selected), reasonText(e.reason, R.string.reason_other_driver), "requests") }
             is RealtimeEvent.TripCancelled -> { tripRepo.updateStatus(e.tripId, TripStatus.CANCELLED); _banner.value = LiveBanner(LiveBanner.Kind.WARNING, UiText.res(R.string.banner_cancelled), reasonText(e.reason, R.string.reason_cancelled_customer), "trip/${e.tripId}") }
             is RealtimeEvent.PaymentReceived -> _banner.value = LiveBanner(LiveBanner.Kind.INFO, UiText.res(R.string.banner_payment), UiText.res(R.string.banner_payment_body, UiText.Taka(e.amount), UiText.res(e.method.res)), "wallet")
             is RealtimeEvent.SlotLocked, is RealtimeEvent.SlotReleased -> { tripRepo.refresh() }
         }
+        if (NotificationFactory.spec(e) != null) profileRepo.refreshNotifications()
     }
 
     override fun onCleared() { realtime.disconnect() }
@@ -146,7 +174,8 @@ class DriverViewModel(
     fun setPhone(p: String) = _auth.update { it.copy(phone = DigitFormatter.digitsOnly(p, 11), error = null) }
     /** Customer-style check: password account → LOGIN, else OTP sent → OTP. */
     fun checkPhone(onOk: (com.durpalla.driver.data.AuthStep) -> Unit) = viewModelScope.launch {
-        if (_auth.value.phone.length != 11) { _auth.update { it.copy(error = UiText.res(R.string.err_phone)) }; return@launch }
+        if (_auth.value.loading) return@launch
+        if (!_auth.value.hasValidPhone) { _auth.update { it.copy(error = UiText.res(R.string.err_phone)) }; return@launch }
         _auth.update { it.copy(loading = true, error = null) }
         val captcha = bot().token(BotProtection.LOGIN)
         auth.checkPhone(_auth.value.phone, captcha)
@@ -154,7 +183,8 @@ class DriverViewModel(
             .onFailure { e -> _auth.update { it.copy(loading = false, error = e.toUiText(R.string.err_generic)) } }
     }
     fun sendOtp(onOk: () -> Unit) = viewModelScope.launch {
-        if (_auth.value.phone.length != 11) { _auth.update { it.copy(error = UiText.res(R.string.err_phone)) }; return@launch }
+        if (_auth.value.loading) return@launch
+        if (!_auth.value.hasValidPhone) { _auth.update { it.copy(error = UiText.res(R.string.err_phone)) }; return@launch }
         _auth.update { it.copy(loading = true, error = null) }
         val captcha = bot().token(BotProtection.LOGIN) // reCAPTCHA Enterprise; null when disabled
         auth.requestOtp(_auth.value.phone, captcha)
@@ -162,6 +192,7 @@ class DriverViewModel(
             .onFailure { e -> _auth.update { it.copy(loading = false, error = e.toUiText(R.string.err_generic)) } }
     }
     fun verifyOtp(code: String, onOk: (com.durpalla.driver.data.AuthGate) -> Unit) = viewModelScope.launch {
+        if (_auth.value.loading) return@launch
         _auth.update { it.copy(loading = true, error = null) }
         auth.verifyOtp(_auth.value.phone, DigitFormatter.digitsOnly(code, 6))
             .onSuccess { gate ->
@@ -290,12 +321,16 @@ class DriverViewModel(
             }
             .onFailure { e -> _bid.update { it.copy(submitting = false, error = e.toUiText(R.string.err_generic)) } }
     }
-    fun registerVehicle(title: String, registrationNo: String, capacity: Int, type: VehicleType, onOk: () -> Unit) = viewModelScope.launch {
+    fun registerVehicle(title: String, registrationNo: String, capacity: Int, type: VehicleType, onError: (UiText) -> Unit, onOk: () -> Unit) = viewModelScope.launch {
         profileRepo.registerVehicle(title, registrationNo, capacity, type)
-            .onSuccess { onOk() }
-            .onFailure(::showError)
+            .onSuccess {
+                onOk()
+                profileRepo.refresh()
+                requestRepo.refresh()
+            }
+            .onFailure { onError(it.toUiText(R.string.err_generic)) }
     }
-    fun skip(requestId: String) = viewModelScope.launch { requestRepo.skip(requestId) }
+    fun skip(requestId: String) = viewModelScope.launch { runCatching { requestRepo.skip(requestId) }.onFailure(::showError) }
     fun withdrawBid(bidId: String) = viewModelScope.launch { requestRepo.withdrawBid(bidId).onFailure(::showError) }
 
     // ---- Trips

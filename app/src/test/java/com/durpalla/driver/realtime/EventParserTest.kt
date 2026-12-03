@@ -15,6 +15,9 @@ class EventParserTest {
         assertEquals("r9", e.request.id); assertEquals(VehicleType.SPEEDBOAT, e.request.vehicleType); assertEquals(8, e.request.passengers)
         assertEquals(90, e.request.expiresInSec); assertEquals(4.7, e.request.customer.rating, 0.0); assertEquals(0, e.request.bidsCount)
         assertEquals(30, java.time.Duration.between(e.request.slot.start, e.request.slot.end).toMinutes() - 60)
+        val notification = checkNotNull(NotificationFactory.spec(e))
+        assertEquals("r9", notification.requestId)
+        assertEquals("request/r9", notification.route)
     }
     @Test fun bidEvents() {
         assertEquals(RealtimeEvent.BidPlaced("r1", 4, 2900), EventParser.parse("bid.placed", """{"requestId":"r1","bidCount":4,"lowestBid":2900}"""))
@@ -40,6 +43,14 @@ class EventParserTest {
         assertEquals(RealtimeEvent.BidAccepted("b", "r", "t", "DP-9", 0), e)
         assertNull(EventParser.parseFcm(mapOf("title" to "hi")))
     }
+    @Test fun kycApprovalPushUsesVerificationChannel() {
+        val event = EventParser.parseFcm(mapOf("event" to "driver.kyc.approved", "driver_id" to "42"))
+        assertEquals(RealtimeEvent.KycApproved, event)
+        val spec = checkNotNull(NotificationFactory.spec(checkNotNull(event)))
+        assertEquals(Channels.VERIFICATION, spec.channel)
+        assertEquals("home", spec.route)
+    }
+
     @Test fun notificationRouting() {
         val acc = NotificationFactory.spec(RealtimeEvent.BidAccepted("b", "r", "t9", "DP-9", 0))!!
         assertEquals(Channels.BIDS, acc.channel); assertEquals("won/t9", acc.route); assertTrue(acc.urgent)
