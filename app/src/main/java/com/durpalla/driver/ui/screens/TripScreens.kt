@@ -286,7 +286,9 @@ fun TripDetailScreen(t: Trip, onBack: () -> Unit, onStart: () -> Unit, onCall: (
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Avatar(t.customer.name)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(t.customer.name, style = MaterialTheme.typography.titleSmall); RatingText(t.customer.rating) }
-                    DurpallaIconButton(Icons.Filled.Call, stringResource(R.string.call), onCall)
+                    if (t.status.canCall) {
+                        DurpallaIconButton(Icons.Filled.Call, stringResource(R.string.call), onCall)
+                    }
                 }
             }
             DCard {
@@ -317,7 +319,9 @@ fun LiveTripScreen(t: Trip, onAdvance: (TripStatus) -> Unit, onCollect: () -> Un
                 RouteText(t.from, t.to, MaterialTheme.typography.titleLarge)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(str(R.string.dot_join3, t.customer.name, pax(t.passengers), t.code), color = DP.Muted, modifier = Modifier.weight(1f))
-                    DurpallaIconButton(Icons.Filled.Call, stringResource(R.string.call), onCall)
+                    if (t.status.canCall) {
+                        DurpallaIconButton(Icons.Filled.Call, stringResource(R.string.call), onCall)
+                    }
                 }
                 LinearProgressIndicator(progress = { when (t.status) { TripStatus.ARRIVED -> 0.35f; TripStatus.IN_PROGRESS -> 0.7f; else -> 0.1f } }, modifier = Modifier.fillMaxWidth(), color = DP.Primary500, trackColor = DP.Primary100)
             }

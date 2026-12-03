@@ -1,5 +1,13 @@
 # Active context
 
+## 2026-12-04 — Calls after trip completion
+
+- Hide customer calling on completed and cancelled trips in both trip screens.
+
+## 2026-12-04 — Driver notification updates
+
+- Mark accepted bids as won even when the trip is cached. Refresh the unread feed on notification events and use a dedicated audible Android channel for KYC approval.
+
 ## 2026-12-03 — Agora echo investigation
 
 - Reapply the earpiece route after joining when speaker is off and log route and echo-cancellation delay diagnostics without recording audio.

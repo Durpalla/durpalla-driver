@@ -1,6 +1,7 @@
 package com.durpalla.driver.ui
 
 import com.durpalla.driver.R
+import com.durpalla.driver.notifications.NotificationFactory
 import com.durpalla.driver.i18n.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -129,15 +130,17 @@ class DriverViewModel(
             is RealtimeEvent.TripRequested -> { requestRepo.upsertRequest(e.request); _banner.value = LiveBanner(LiveBanner.Kind.REQUEST, UiText.res(R.string.banner_new_request, UiText.res(e.request.vehicleType.res)), UiText.res(R.string.dot_join, UiText.res(R.string.route_from_to, e.request.from, e.request.to), UiText.plural(R.plurals.pax, e.request.passengers, e.request.passengers)), "request/${e.request.id}") }
             is RealtimeEvent.BidPlaced -> requestRepo.updateCompetition(e.requestId, e.bidCount)
             is RealtimeEvent.BidUpdated -> requestRepo.updateCompetition(e.requestId, e.bidCount)
-            is RealtimeEvent.BidAccepted -> requestRepo.accepted(e.bidId, e.tripId, e.tripCode, e.advancePaid).onSuccess { t ->
-                realtime.watchTrip(t.id)
-                _banner.value = LiveBanner(LiveBanner.Kind.ACCEPTED, UiText.res(R.string.banner_accepted), UiText.res(R.string.banner_accepted_body, t.from, t.to, UiText.Taka(t.fare)), "won/${t.id}")
+            is RealtimeEvent.BidAccepted -> {
+                _banner.value = LiveBanner(LiveBanner.Kind.ACCEPTED, UiText.res(R.string.banner_accepted), UiText.res(R.string.n_accepted_body, e.tripCode), "won/${e.tripId}")
+                requestRepo.accepted(e.bidId, e.tripId, e.tripCode, e.advancePaid).onSuccess { realtime.watchTrip(it.id) }
             }
+            RealtimeEvent.KycApproved -> profileRepo.refresh()
             is RealtimeEvent.BidRejected -> { requestRepo.rejected(e.bidId); _banner.value = LiveBanner(LiveBanner.Kind.INFO, UiText.res(R.string.banner_not_selected), reasonText(e.reason, R.string.reason_other_driver), "requests") }
             is RealtimeEvent.TripCancelled -> { tripRepo.updateStatus(e.tripId, TripStatus.CANCELLED); _banner.value = LiveBanner(LiveBanner.Kind.WARNING, UiText.res(R.string.banner_cancelled), reasonText(e.reason, R.string.reason_cancelled_customer), "trip/${e.tripId}") }
             is RealtimeEvent.PaymentReceived -> _banner.value = LiveBanner(LiveBanner.Kind.INFO, UiText.res(R.string.banner_payment), UiText.res(R.string.banner_payment_body, UiText.Taka(e.amount), UiText.res(e.method.res)), "wallet")
             is RealtimeEvent.SlotLocked, is RealtimeEvent.SlotReleased -> { tripRepo.refresh() }
         }
+        if (NotificationFactory.spec(e) != null) profileRepo.refreshNotifications()
     }
 
     override fun onCleared() { realtime.disconnect() }

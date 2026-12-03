@@ -36,6 +36,8 @@ class DurpallaMessagingService : FirebaseMessagingService() {
             com.durpalla.driver.call.CallNotifications.cancel(this)
             return
         }
+        val driverId = data["driver_id"]
+        if (driverId != null && driverId != ServiceLocator.session.session.value?.driverId) return
         val event = EventParser.parseFcm(data)
         event?.let { ServiceLocator.realtime.inject(it) }
         val spec = event?.let(NotificationFactory::spec)

@@ -11,6 +11,7 @@ import java.time.LocalDateTime
 
 /** Events delivered on `private-driver.{driverId}` and `private-trip.{tripId}` (Pusher) or via FCM data messages. */
 sealed interface RealtimeEvent {
+    data object KycApproved : RealtimeEvent
     data class TripRequested(val request: TripRequest) : RealtimeEvent
     /** Another driver bid. Identity is never sent, only aggregate competition. */
     data class BidPlaced(val requestId: String, val bidCount: Int, val lowestBid: Int) : RealtimeEvent
@@ -29,7 +30,8 @@ object EventNames {
     const val TRIP_REQUESTED = "trip.requested"; const val BID_PLACED = "bid.placed"; const val BID_UPDATED = "bid.updated"
     const val BID_ACCEPTED = "bid.accepted"; const val BID_REJECTED = "bid.rejected"; const val TRIP_CANCELLED = "trip.cancelled"
     const val SLOT_LOCKED = "slot.locked"; const val SLOT_RELEASED = "slot.released"; const val PAYMENT_RECEIVED = "payment.received"
-    val ALL = listOf(TRIP_REQUESTED, BID_PLACED, BID_UPDATED, BID_ACCEPTED, BID_REJECTED, TRIP_CANCELLED, SLOT_LOCKED, SLOT_RELEASED, PAYMENT_RECEIVED)
+    const val KYC_APPROVED = "driver.kyc.approved"
+    val ALL = listOf(KYC_APPROVED, TRIP_REQUESTED, BID_PLACED, BID_UPDATED, BID_ACCEPTED, BID_REJECTED, TRIP_CANCELLED, SLOT_LOCKED, SLOT_RELEASED, PAYMENT_RECEIVED)
 }
 
 /** Parses `(eventName, jsonPayload)` into a [RealtimeEvent]. Returns null for unknown/malformed events (never throws). */
@@ -37,6 +39,7 @@ object EventParser {
     fun parse(name: String, json: String): RealtimeEvent? = runCatching {
         val o = JsonParser.parseString(json).asJsonObject
         when (name) {
+            EventNames.KYC_APPROVED -> RealtimeEvent.KycApproved
             EventNames.TRIP_REQUESTED -> RealtimeEvent.TripRequested(com.durpalla.driver.data.api.ApiMappers.request(o.obj("request")))
             EventNames.BID_PLACED -> RealtimeEvent.BidPlaced(o.str("requestId"), o.int("bidCount"), o.intOr("lowestBid", 0))
             EventNames.BID_UPDATED -> RealtimeEvent.BidUpdated(o.str("bidId"), o.str("requestId"), o.int("amount"), o.int("bidCount"), o.intOr("lowestBid", 0))
@@ -51,7 +54,7 @@ object EventParser {
     }.getOrNull()
 
     /** FCM data messages carry `event` + `payload` (JSON string). */
-    fun parseFcm(data: Map<String, String>): RealtimeEvent? = data["event"]?.let { e -> data["payload"]?.let { parse(e, it) } }
+    fun parseFcm(data: Map<String, String>): RealtimeEvent? = data["event"]?.let { e -> if (e == EventNames.KYC_APPROVED) RealtimeEvent.KycApproved else data["payload"]?.let { parse(e, it) } }
 
     private fun time(s: String): LocalDateTime = com.durpalla.driver.data.api.ApiMappers.time(s) ?: error("bad time $s")
     private fun JsonObject.obj(k: String) = getAsJsonObject(k) ?: error("missing $k")

@@ -43,6 +43,14 @@ class EventParserTest {
         assertEquals(RealtimeEvent.BidAccepted("b", "r", "t", "DP-9", 0), e)
         assertNull(EventParser.parseFcm(mapOf("title" to "hi")))
     }
+    @Test fun kycApprovalPushUsesVerificationChannel() {
+        val event = EventParser.parseFcm(mapOf("event" to "driver.kyc.approved", "driver_id" to "42"))
+        assertEquals(RealtimeEvent.KycApproved, event)
+        val spec = checkNotNull(NotificationFactory.spec(checkNotNull(event)))
+        assertEquals(Channels.VERIFICATION, spec.channel)
+        assertEquals("home", spec.route)
+    }
+
     @Test fun notificationRouting() {
         val acc = NotificationFactory.spec(RealtimeEvent.BidAccepted("b", "r", "t9", "DP-9", 0))!!
         assertEquals(Channels.BIDS, acc.channel); assertEquals("won/t9", acc.route); assertTrue(acc.urgent)

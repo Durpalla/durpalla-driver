@@ -201,6 +201,7 @@ object ApiMappers {
             "bid.rejected" -> UiText.res(R.string.notif_rejected_title) to UiText.res(R.string.notif_rejected_body)
             "trip.cancelled" -> UiText.res(R.string.notif_cancelled_title) to UiText.res(R.string.notif_cancelled_body)
             "payment.received" -> UiText.res(R.string.notif_payment_title) to UiText.res(R.string.notif_payment_body, UiText.Taka(p.i("amount")))
+            "driver.kyc.approved" -> UiText.res(R.string.notif_kyc_title) to UiText.res(R.string.notif_kyc_body)
             "driver.welcome" -> UiText.res(R.string.notif_welcome_title) to UiText.res(R.string.notif_welcome_body)
             else -> UiText.Raw(o.s("event")) to UiText.Raw("")
         }

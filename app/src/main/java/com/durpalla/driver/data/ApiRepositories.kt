@@ -196,12 +196,16 @@ class ApiRequestRepository(private val api: ApiClient, private val trips: TripRe
     }
 
     override suspend fun accepted(bidId: String, tripId: String, tripCode: String, advancePaid: Int): Result<Trip> {
-        trips.trips.value.firstOrNull { it.id == tripId }?.let { return Result.success(it) } // idempotent (Pusher + FCM)
-        return trips.refreshTrip(tripId).onSuccess { t ->
-            val won = _bids.value.firstOrNull { it.id == bidId }?.copy(status = BidStatus.WON)
-            if (won != null) _bids.update { l -> policy.resolveAfterWin(won, l.map { if (it.id == bidId) won else it }) }
-            _requests.update { l -> l.map { if (it.id == won?.requestId) it.copy(status = RequestStatus.ASSIGNED) else it } }
+        val bid = _bids.value.firstOrNull { it.id == bidId }
+        if (bid != null) {
+            val won = bid.copy(status = BidStatus.WON)
+            _bids.update { list -> policy.resolveAfterWin(won, list.map { if (it.id == bidId) won else it }) }
+            _requests.update { list -> list.filterNot { it.id == won.requestId } }
+        } else {
+            refresh()
         }
+        val trip = trips.trips.value.firstOrNull { it.id == tripId }
+        return if (trip != null) Result.success(trip) else trips.refreshTrip(tripId)
     }
 
     override suspend fun rejected(bidId: String) = _bids.update { l -> l.map { if (it.id == bidId && it.status == BidStatus.PENDING) it.copy(status = BidStatus.LOST) else it } }

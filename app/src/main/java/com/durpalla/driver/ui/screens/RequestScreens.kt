@@ -43,6 +43,7 @@ fun HomeScreen(
     activeBids: Int, upcoming: Trip?, requests: List<TripRequest>, isBlocked: (TripRequest) -> Boolean,
     onNotifications: () -> Unit, onUpcoming: (Trip) -> Unit, onRequest: (TripRequest) -> Unit, onSkip: (TripRequest) -> Unit, onSeeAll: () -> Unit,
     connection: ConnectionState = ConnectionState.LIVE,
+    unreadNotifications: Int = 0,
 ) {
     Column(Modifier.fillMaxSize().background(DP.Bg)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -52,7 +53,11 @@ fun HomeScreen(
                 Text("${driver.displayName} ★ ${num(driver.rating)}", style = MaterialTheme.typography.titleMedium)
             }
             if (online) LiveIndicator(connection)
-            IconButton(onClick = onNotifications) { BadgedBox(badge = { Badge(containerColor = DP.Accent) }) { Icon(Icons.Filled.Notifications, stringResource(R.string.notifications)) } }
+            IconButton(onClick = onNotifications) { BadgedBox(badge = {
+                if (unreadNotifications > 0) Badge(containerColor = DP.Accent) {
+                    Text(if (unreadNotifications > 99) "99+" else unreadNotifications.toString())
+                }
+            }) { Icon(Icons.Filled.Notifications, stringResource(R.string.notifications)) } }
         }
         ScreenColumn(PaddingValues(0.dp)) {
             DCard(color = if (online) DP.SuccessSoft else Color.White) {

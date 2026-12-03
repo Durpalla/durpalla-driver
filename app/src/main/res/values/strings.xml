@@ -561,4 +561,7 @@
     <string name="avatar_face_closer">Move closer so your face fills the circle</string>
     <string name="avatar_eyes_open">Keep your eyes open</string>
     <string name="avatar_failed">Could not update photo. Try again.</string>
+    <string name="notif_kyc_channel">Driver verification</string>
+    <string name="notif_kyc_title">Driver verification approved</string>
+    <string name="notif_kyc_body">Your KYC is approved. Open Durpalla Driver to view your account.</string>
 </resources>

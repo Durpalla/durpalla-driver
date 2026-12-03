@@ -123,13 +123,14 @@ fun DriverApp(
             onDeepLinkHandled()
         }
     }
-    // Android 13+ notification permission, asked once the driver reaches Home.
+    // Request permission on the review screen so approval can arrive before the driver opens Home.
     val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // 401 from the API: token is already cleared, go back to login.
     LaunchedEffect(Unit) { vm.sessionExpired.collect { nav.navigateToLogin() } }
-    LaunchedEffect(current == Routes.HOME) {
-        if (current == Routes.HOME && android.os.Build.VERSION.SDK_INT >= 33 && !com.durpalla.driver.notifications.Notifier.canPost(ctx))
+    val canRequestNotifications = current == Routes.KYC_REVIEW || current == Routes.HOME
+    LaunchedEffect(canRequestNotifications) {
+        if (canRequestNotifications && android.os.Build.VERSION.SDK_INT >= 33 && !com.durpalla.driver.notifications.Notifier.canPost(ctx))
             permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
     // Recompute slot locks whenever trips change.
@@ -288,7 +289,7 @@ fun DriverApp(
                 HomeScreen(driver, online, vm::setOnline, summary, bids.count { it.status == BidStatus.PENDING },
                     trips.filter { it.status == TripStatus.UPCOMING }.minByOrNull { it.slot.start }, requests, blockedFn,
                     onNotifications = { nav.go(Routes.NOTIFS) }, onUpcoming = { nav.go(Routes.trip(it.id)) },
-                    onRequest = { nav.go(Routes.incoming(it.id)) }, onSkip = { vm.skip(it.id) }, onSeeAll = { nav.navigateToTab(Routes.requests(0)) }, connection = connection)
+                    onRequest = { nav.go(Routes.incoming(it.id)) }, onSkip = { vm.skip(it.id) }, onSeeAll = { nav.navigateToTab(Routes.requests(0)) }, connection = connection, unreadNotifications = notifs.count { it.unread })
             }
             composable(Routes.REQUESTS, arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) { e ->
                 val refreshing by vm.refreshing.collectAsStateWithLifecycle()

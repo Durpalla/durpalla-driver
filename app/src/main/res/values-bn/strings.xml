@@ -531,4 +531,7 @@
     <string name="avatar_eyes_open">চোখ খোলা রাখুন</string>
     <string name="avatar_failed">ছবি আপডেট হয়নি। আবার চেষ্টা করুন।</string>
     <string name="retry_trip_stops">ঘাট ও স্টপেজ আবার লোড করুন</string>
+    <string name="notif_kyc_channel">ড্রাইভার যাচাইকরণ</string>
+    <string name="notif_kyc_title">ড্রাইভার যাচাইকরণ অনুমোদিত</string>
+    <string name="notif_kyc_body">আপনার কেওয়াইসি অনুমোদিত হয়েছে। অ্যাকাউন্ট দেখতে ডুরপাল্লা ড্রাইভার খুলুন।</string>
 </resources>

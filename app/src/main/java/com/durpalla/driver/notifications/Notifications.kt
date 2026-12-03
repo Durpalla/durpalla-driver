@@ -39,6 +39,7 @@ object Channels {
     const val BIDS = "bids"
     const val PAYMENTS = "payments"
     const val GENERAL = "general"
+    const val VERIFICATION = "driver_verification"
 
     fun create(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -54,6 +55,9 @@ object Channels {
             },
             NotificationChannel(BIDS, c.getString(R.string.ch_bids), NotificationManager.IMPORTANCE_HIGH).apply { description = c.getString(R.string.ch_bids_desc) },
             NotificationChannel(PAYMENTS, c.getString(R.string.ch_payments), NotificationManager.IMPORTANCE_DEFAULT).apply { description = c.getString(R.string.ch_payments_desc) },
+            NotificationChannel(VERIFICATION, c.getString(R.string.notif_kyc_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(defaultSound, attrs)
+            },
             NotificationChannel(GENERAL, c.getString(R.string.ch_general), NotificationManager.IMPORTANCE_LOW).apply {
                 description = c.getString(R.string.ch_general_desc); setSound(defaultSound, attrs)
             },
@@ -74,6 +78,7 @@ data class NotificationSpec(
 object NotificationFactory {
     /** Maps an event to what (if anything) should be shown. Pure; unit-testable. */
     fun spec(e: RealtimeEvent): NotificationSpec? = when (e) {
+        RealtimeEvent.KycApproved -> NotificationSpec(Channels.VERIFICATION, UiText.res(R.string.notif_kyc_title), UiText.res(R.string.notif_kyc_body), "home")
         is RealtimeEvent.TripRequested -> NotificationSpec(Channels.TRIP_REQUESTS, UiText.res(R.string.banner_new_request, UiText.res(e.request.vehicleType.res)),
             UiText.res(R.string.n_request_body, e.request.from, e.request.to, UiText.plural(R.plurals.pax, e.request.passengers, e.request.passengers),
                 UiText.Taka(e.request.suggestedMin), UiText.Taka(e.request.suggestedMax)), DeepLink.request(e.request.id), urgent = true, requestId = e.request.id)
@@ -107,6 +112,7 @@ object Notifier {
             .setPriority(if (spec.urgent) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(if (spec.urgent && spec.requestId == null) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_MESSAGE)
             .apply {
+                if (channel == Channels.VERIFICATION) setDefaults(NotificationCompat.DEFAULT_SOUND)
                 if (spec.requestId != null && driverId != null) {
                     addAction(0, ctx.getString(R.string.request_accept), pi)
                     addAction(0, ctx.getString(R.string.request_decline), TripRequestDeclineReceiver.pendingIntent(ctx, spec.requestId, driverId))
