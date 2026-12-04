@@ -219,7 +219,7 @@
     <string name="place_your_bid">আপনার বিড দিন</string>
     <string name="submitting">জমা হচ্ছে…</string>
     <string name="suggested_range">প্রস্তাবিত সীমা</string>
-    <string name="suggested_basis">দূরত্ব, সময় ও এই রুটের সাম্প্রতিক ট্রিপের ভিত্তিতে</string>
+    <string name="suggested_basis">ট্রিপের সময়কাল ও নৌকার ভাড়ার ভিত্তিতে। আপনি এই সীমার চেয়ে কম দর দিতে পারেন।</string>
     <string name="your_rent">আপনার ভাড়া (৳)</string>
     <string name="taka_prefix">"৳ "</string>
     <string name="note_to_customer">যাত্রীর জন্য নোট (ঐচ্ছিক)</string>

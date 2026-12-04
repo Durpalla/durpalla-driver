@@ -243,7 +243,7 @@
     <string name="place_your_bid">Place your bid</string>
     <string name="submitting">Submitting…</string>
     <string name="suggested_range">Suggested range</string>
-    <string name="suggested_basis">Based on distance, slot &amp; recent trips on this route</string>
+    <string name="suggested_basis">Based on trip duration and boat rates. You can bid below this range.</string>
     <string name="your_rent">Your rent (৳)</string>
     <string name="taka_prefix">"৳ "</string>
     <string name="note_to_customer">Note to customer (optional)</string>
