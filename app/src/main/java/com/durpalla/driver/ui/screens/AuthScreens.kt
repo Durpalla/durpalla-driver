@@ -172,7 +172,7 @@ fun KycReviewScreen(onContinue: () -> Unit) {
 
 @PhonePreview @Composable private fun SplashPreview() = P { SplashScreen {} }
 @PhonePreview @Composable private fun LoginPreview() = P { PhoneLoginScreen(AuthState(phone = "01711234567"), {}, {}) }
-@PhonePreview @Composable private fun OtpPreview() = P { OtpScreen("01711234567", null, {}, {}) }
+@PhonePreview @Composable private fun OtpPreview() = P { OtpScreen(AuthState(phone = "01711234567"), {}, {}, {}) }
 @PhonePreview @Composable private fun KycVehiclePreview() = P { KycVehicleScreen(VehicleType.SPEEDBOAT, {}, {}, {}) }
 @PhonePreview @Composable private fun KycDocsPreview() = P {
     KycDocumentsScreen(setOf(kycDocs[0].first), onPick = {}, onBack = {}, onSubmit = {})

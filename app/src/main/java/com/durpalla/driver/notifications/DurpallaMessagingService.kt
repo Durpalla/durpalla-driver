@@ -36,11 +36,13 @@ class DurpallaMessagingService : FirebaseMessagingService() {
             com.durpalla.driver.call.CallNotifications.cancel(this)
             return
         }
+        val driverId = data["driver_id"]
+        if (driverId != null && driverId != ServiceLocator.session.session.value?.driverId) return
         val event = EventParser.parseFcm(data)
         event?.let { ServiceLocator.realtime.inject(it) }
         val spec = event?.let(NotificationFactory::spec)
             ?: message.notification?.let { NotificationSpec(data["channel"] ?: Channels.GENERAL, UiText.Raw(it.title.orEmpty()), UiText.Raw(it.body.orEmpty()), data["route"] ?: "home") }
             ?: data["title"]?.let { NotificationSpec(data["channel"] ?: Channels.GENERAL, UiText.Raw(it), UiText.Raw(data["body"].orEmpty()), data["route"] ?: "home") }
-        spec?.let { Notifier.show(this, it.copy(route = data["route"] ?: it.route)) }
+        spec?.let { Notifier.show(this, it.copy(route = data["route"] ?: it.route, driverId = data["driver_id"])) }
     }
 }

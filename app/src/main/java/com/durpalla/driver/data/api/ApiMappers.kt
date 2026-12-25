@@ -92,11 +92,7 @@ object ApiMappers {
         else -> DocStatus.MISSING
     }
 
-    /** GET me + GET kyc → profile. */
-    fun driver(me: JsonObject, kyc: JsonObject?): Driver {
-        val type = vehicleType(me.s("vehicleType").ifBlank { kyc?.s("vehicleType").orEmpty() })
-        val verified = me.opt("kycComplete")?.asBoolean ?: false
-        fun mapVehicle(v: JsonObject) = Vehicle(
+    fun vehicle(v: JsonObject, type: VehicleType, verified: Boolean) = Vehicle(
             id = v.s("id"),
             name = v.s("title"),
             type = type,
@@ -104,7 +100,13 @@ object ApiMappers {
             seats = v.i("capacity"),
             verified = verified,
             isPrimary = v.opt("isPrimary")?.asBoolean ?: false,
-        )
+    )
+
+    /** GET me + GET kyc → profile. */
+    fun driver(me: JsonObject, kyc: JsonObject?): Driver {
+        val type = vehicleType(me.s("vehicleType").ifBlank { kyc?.s("vehicleType").orEmpty() })
+        val verified = me.opt("kycComplete")?.asBoolean ?: false
+        fun mapVehicle(v: JsonObject) = vehicle(v, type, verified)
         val vehicles = me.opt("vehicles")?.objects()?.map(::mapVehicle)?.takeIf { it.isNotEmpty() }
             ?: listOfNotNull(me.o("vehicle")?.let(::mapVehicle))
         val docs = kyc?.opt("documents")?.objects()?.map { d ->
@@ -199,6 +201,7 @@ object ApiMappers {
             "bid.rejected" -> UiText.res(R.string.notif_rejected_title) to UiText.res(R.string.notif_rejected_body)
             "trip.cancelled" -> UiText.res(R.string.notif_cancelled_title) to UiText.res(R.string.notif_cancelled_body)
             "payment.received" -> UiText.res(R.string.notif_payment_title) to UiText.res(R.string.notif_payment_body, UiText.Taka(p.i("amount")))
+            "driver.kyc.approved" -> UiText.res(R.string.notif_kyc_title) to UiText.res(R.string.notif_kyc_body)
             "driver.welcome" -> UiText.res(R.string.notif_welcome_title) to UiText.res(R.string.notif_welcome_body)
             else -> UiText.Raw(o.s("event")) to UiText.Raw("")
         }

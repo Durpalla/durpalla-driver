@@ -1,5 +1,46 @@
 # Active context
 
+## 2026-12-04 — Calls after trip completion
+
+- Hide customer calling on completed and cancelled trips in both trip screens.
+
+## 2026-12-04 — Driver notification updates
+
+- Mark accepted bids as won even when the trip is cached. Refresh the unread feed on notification events and use a dedicated audible Android channel for KYC approval.
+
+## 2026-12-03 — Agora echo investigation
+
+- Reapply the earpiece route after joining when speaker is off and log route and echo-cancellation delay diagnostics without recording audio.
+
+## 2026-12-03 — Agora answer delay
+
+- Prepare the Agora engine on ring when the public App ID is available. Join and publish audio after answer. Log accept request and SDK join timing.
+
+## 2026-12-02 — Driver bidding controls
+
+- Pull to refresh on Requests and My bids. New request alerts use Bid now to open the request for bidding.
+
+## 2026-12-02 — Trip request notification actions
+
+- Accept opens the request to review and bid. Decline skips it for the signed-in driver in both the notification and foreground banner.
+
+## 2026-12-02 — Predefined trip suggestions and realtime recovery
+
+- Suggest ghats and stops from the service-area API on predefined trip forms.
+- Refresh on foreground and reauthorize the driver channel after connection loss. A production APK must use the production Pusher app key and cluster, which differ from development.
+
+## 2026-12-02 — Vehicle registration
+
+- Show registration errors in the form and allow retry. Use the created vehicle response immediately so a later profile refresh failure cannot report the save as failed.
+
+## 2026-12-02 — Driver mobile sign-in and OTP resend
+
+- Driver sign-in displays and validates the local 11-digit Bangladesh mobile number beginning with 01. OTP resend calls the gateway and restarts the cooldown after success.
+
+## 2026-12-02 — Production code and secrets
+
+- Added agent rules for secure, production-grade code and runtime secret handling.
+
 - 2026-11-10: Agora calling — apigw holds App ID/Certificate; driver joins via server token. Needs Firebase (`google-services.json`) for Firestore signaling + FCM. Local `.env`/`local.properties` seeded with `API_HOST=https://dev-apigw.durpalla.com`.
 - 2026-11-08: Multi-boat — Add Vehicle registers solo boat via `POST vehicles`; fleet drivers get admin assignment; bid picker when >1 boat; `me.vehicles[]`.
 - 2026-11-08: Vehicles “+ Add” opens Add Vehicle form (solo) / KYC still for docs.
