@@ -1,5 +1,9 @@
 # Active context
 
+## 2026-12-04 — Suggested bid range
+
+- Clarify in the bid form that the suggested range is based on duration and boat rates and drivers may bid below it.
+
 ## 2026-12-04 — Calls after trip completion
 
 - Hide customer calling on completed and cancelled trips in both trip screens.
